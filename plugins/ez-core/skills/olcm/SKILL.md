@@ -3,11 +3,12 @@ name: olcm
 description: >-
   Writes commit messages for every uncommitted change in the current repo
   (unstaged, staged and new files), or only for the scope the user names
-  after olcm (staged files, a folder, a commit range): five numbered variants
-  that say what the change does and what it fixes or delivers, plus a sixth
+  after olcm (staged files, a folder, a commit range): two numbered variants
+  that say what the change does and what it fixes or delivers, plus a third
   short task-brief variant when a task resolves. May run the repo's formatter
   first; commits only after the user answers with a variant number or their
-  own message. Use when the user asks for a commit message, asks what the
+  own message, except in a repo under a folder of the auto_commit_dirs
+  setting, where it writes one message and commits it in the same turn. Use when the user asks for a commit message, asks what the
   commit should say, says olcm, or invokes /olcm, and whenever the agent is
   about to propose a commit or a commit message itself (after a fix, when a
   step or task completes, at the end of work): never write one by hand. Not
@@ -23,7 +24,8 @@ Arguments: `$ARGUMENTS`
 
 Two turns, always: turn 1 is the messages and a question; turn 2 is the
 user's answer, which commits. Never stage or commit in the reply that carries
-the messages. The one exception is auto-run mode (§ 7).
+the messages. The exceptions are auto-run mode (§ 7) and a repo under an
+auto-commit folder (§ 8): each runs in one turn and commits without asking.
 
 ## Settings
 
@@ -32,6 +34,9 @@ no such key.
 
 - Ticket URL: `${user_config.ticket_url}` — base URL put before a ticket
   stored as a path (see **Ticket suffix**).
+- Auto-commit folders: `${user_config.auto_commit_dirs}` — comma-separated
+  folders whose repos olcm commits without asking (§ 8). Not set → no repo
+  is an auto-commit repo.
 
 ## 1. Scope
 
@@ -89,7 +94,7 @@ the session reported as the main frame for the wording, before what the diff
 mechanics suggest. Cross-check the diff against them: what shipped, what is
 step-scoped, what is extra.
 
-**Summary phrase** (for variant 6), first that applies:
+**Summary phrase** (for variant 3), first that applies:
 
 1. The briefing's Request / Goal / Scope as one short phrase
    (`delivery instructions on address notes`).
@@ -137,7 +142,7 @@ delivers**, so a reader of `git log` learns both without opening the diff.
 - No `fix:` / `feat:` / `refactor:` type prefix; start with the change.
 - Fix or feature: word it as a fix when it corrects wrong behavior, as a
   delivered capability when it adds behavior.
-- The five variants differ in emphasis or wording, not near-duplicates; when
+- The two variants differ in emphasis or wording, not near-duplicates; when
   two framings fit equally, vary which one leads. Every variant says what
   the change does now: none opens with a past-tense symptom ("users could
   place a second order …") or with the audience ("admins no longer see …").
@@ -151,7 +156,7 @@ delivers**, so a reader of `git log` learns both without opening the diff.
 
 ## 5. Turn 1 — the reply
 
-The question line first, then variants 1–5, each as the bare number in prose
+The question line first, then variants 1 and 2, each as the bare number in prose
 and its own fenced block. No lead-in, no angle summaries, no descriptions.
 
 The question line names where the commit goes: the repo's folder name (in a
@@ -182,20 +187,18 @@ absent cookie on creation. They now read the cookie without writing it.
 ```
 ````
 
-(3–5 the same way.)
-
-When a task resolves, add variant **6** last, in the same format: the
+When a task resolves, add variant **3** last, in the same format: the
 summary phrase plus the ticket suffix, nothing else, no explanation:
 
 ````text
-6.
+3.
 
 ```
 delivery instructions on address notes INC-1001
 ```
 ````
 
-No task → no variant 6 and no line about it. No coverage table unless the
+No task → no variant 3 and no line about it. No coverage table unless the
 user asks. Then stop.
 
 **Coverage (on request only)**: a table with one row per change group
@@ -224,3 +227,26 @@ While the auto-run skill (ez-core:auto-run) is on, olcm runs in one turn:
 write the variants as § 4 says, then commit at once with variant 1 as § 6
 does, without showing the question. Reply in one line: the hash and subject.
 Pushing stays with the auto-run skill's push rule.
+
+## 8. Auto-commit folders
+
+Before § 2, check whether the repo is an auto-commit repo: its main
+checkout (the parent of `git rev-parse --path-format=absolute
+--git-common-dir`, so a git worktree counts as its main repo) is one of the
+folders of the `auto_commit_dirs` setting (§ Settings) or inside one of them. Compare
+absolute paths with symlinks resolved, folder by folder: `/work/app` is
+inside `/work`, `/work-old/app` is not. The setting not set → not an
+auto-commit repo.
+
+In an auto-commit repo olcm runs in one turn, with no question:
+
+1. Scope, formatter and task context as §§ 1 to 3; an empty scope still
+   replies `Nothing to message.` and commits nothing.
+2. Write one message, as § 4 says for a variant, with the ticket suffix when
+   the task has a ticket. No second variant and no task-brief variant 3.
+3. Commit it at once as § 6 does (stage the scope by path, never amend).
+   Never push.
+4. Reply in one line: the hash and subject.
+
+Every other repo keeps the two turns: the messages and the question of § 5,
+then the commit after the user's answer (§ 6).
