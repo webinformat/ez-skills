@@ -164,6 +164,21 @@ git worktree, the main repo's, from the parent of
 `git rev-parse --path-format=absolute --git-common-dir`) and the current
 branch (`git branch --show-current`).
 
+**Where the reply sits.** The question line and every message block must be on
+the user's screen when the turn ends, and the reply never asks him to pick a
+number from messages that are not shown.
+
+- In an app where the closing message must come after a `wrap_up` call
+  (Claude desktop: `mcp__ccd_turn__wrap_up`), the app cuts any text written
+  before that call to a short summary. Write the question line and every
+  message block after that call, never before it. Before the call write
+  nothing of the reply; the `wrap_up` recap names no message and has no
+  question, buttons or options for the pick (nothing to click beside the
+  messages).
+- In an app with no such call, the reply is the last text of the turn.
+- If the messages were already written before the call, write the whole reply
+  again after it, question line included.
+
 ````text
 Commit to shop-web on main with one of the following options or commit with "message"
 
