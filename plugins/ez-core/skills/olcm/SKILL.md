@@ -3,7 +3,7 @@ name: olcm
 description: >-
   Writes commit messages for every uncommitted change in the current repo
   (unstaged, staged and new files), or only for the scope the user names
-  after olcm (staged files, a folder, a commit range): two numbered variants
+  after olcm (staged files, a folder, a commit range, a branch to squash): two numbered variants
   that say what the change does and what it fixes or delivers, plus a third
   short task-brief variant when a task resolves. May run the repo's formatter
   first; commits only after the user answers with a variant number or their
@@ -13,7 +13,7 @@ description: >-
   about to propose a commit or a commit message itself (after a fix, when a
   step or task completes, at the end of work): never write one by hand. Not
   for grouping or staging files into several commits (use ccf).
-argument-hint: "[scope: staged | <paths> | <commit range>]"
+argument-hint: "[scope: staged | <paths> | <commit range> | squash <branch>]"
 ---
 
 # olcm — commit messages
@@ -49,11 +49,14 @@ git worktree, the worktree). Not in a git repo → say so and stop.
 - **A scope the user names** — any words after olcm that narrow it, in plain
   language, not a strict argument: "staged only" → `git diff --staged`; a
   folder or files → the three lists limited to those paths; "the last two
-  commits" → that commit range. The messages and the commit after the answer
-  cover only that scope; the user never restates it.
+  commits" → that commit range; "squash <branch>" → the changes that
+  `git merge --squash <branch>` would stage on the current branch, read with
+  `git diff HEAD...<branch>`, with nothing staged. The messages and the
+  commit after the answer cover only that scope; the user never restates it.
 - Words that fit two different scopes → ask one question and stop.
 
-**Empty scope** — nothing unstaged, staged or untracked in it → reply
+**Empty scope** — nothing unstaged, staged or untracked in it (for a squash
+scope, `git diff HEAD...<branch>` empty) → reply
 `Nothing to message.` and stop: no variants, no task docs, no formatter.
 Never fill an empty scope from somewhere else: no `main...HEAD` or other
 range unless the user names one, no committed history, no task briefing,
@@ -70,7 +73,8 @@ full.
 - Formatting is the only write allowed here: no functional edits, no
   formatter config changes, no fixes after a formatter failure (report the
   failure instead).
-- Skip for docs-only scopes and repos with no formatter.
+- Skip for docs-only scopes, repos with no formatter, and a squash scope (the
+  branch is already formatted; nothing is written before the commit).
 
 ## 3. Task context (when one resolves)
 
@@ -229,7 +233,17 @@ with the user's text. Any other wording is not an answer: nothing is staged.
   changed and new path in it; a named scope stages only that scope. Stage by
   path, never `git add -A` or `git add .`; files the formatter changed are
   part of the scope.
-- A pre-commit hook fails → fix it and make a new commit; never amend.
+- Staging and committing are one command, run in this turn only after the
+  answer: `git add -- <paths> && git commit …`. Nothing is staged in the
+  turn that carries the messages, and a turn never ends with changes staged
+  and not committed.
+- A squash scope is staged by the commit command itself:
+  `git merge --squash <branch> && git commit` with the picked message, as one
+  command. The merge is refused (uncommitted changes, conflicts) → nothing is
+  committed: report it and stop.
+- A pre-commit hook fails → fix it and make a new commit in the same turn;
+  never amend. A commit that still fails leaves the staged changes: say so in
+  the reply.
 - A commit-range scope is already committed: nothing to stage; do only what
   the user says next (reword, squash).
 - Never push unless asked. Approval covers this commit only.
