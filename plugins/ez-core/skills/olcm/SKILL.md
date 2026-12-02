@@ -51,12 +51,17 @@ git worktree, the worktree). Not in a git repo → say so and stop.
   folder or files → the three lists limited to those paths; "the last two
   commits" → that commit range; "squash <branch>" → the changes that
   `git merge --squash <branch>` would stage on the current branch, read with
-  `git diff HEAD...<branch>`, with nothing staged. The messages and the
+  `git diff HEAD $(git merge-tree --write-tree HEAD <branch>)` (the merged
+  tree against the current one; never `git diff HEAD...<branch>`, which still
+  lists files an earlier squash commit already put on this branch), with
+  nothing staged. A merge that conflicts (the command exits non-zero) →
+  report it and stop. The messages and the
   commit after the answer cover only that scope; the user never restates it.
 - Words that fit two different scopes → ask one question and stop.
 
 **Empty scope** — nothing unstaged, staged or untracked in it (for a squash
-scope, `git diff HEAD...<branch>` empty) → reply
+scope, the merged tree above equal to `git rev-parse HEAD^{tree}`: the work
+is already on this branch) → reply
 `Nothing to message.` and stop: no variants, no task docs, no formatter.
 Never fill an empty scope from somewhere else: no `main...HEAD` or other
 range unless the user names one, no committed history, no task briefing,
