@@ -168,6 +168,12 @@ given the file list, the repo root and the guide paths:
 | Language | language check and sibling conformance | violations with file:line, rule source, proposed severity |
 | Common | common check | violations with file:line, rule source, proposed severity |
 
+**Agent model**, whatever model the session itself runs:
+
+- Claude: Sonnet 5.5, the Agent tool's `model: sonnet`.
+- Codex: `gpt-6.1-terra`, named when the agents are spawned.
+- Cursor: no model set, so the agents follow the Auto picker.
+
 Agents return unnumbered items. The main agent alone resolves the scope,
 merges (dedupes, settles severity, numbers the findings), fixes, asks and
 writes the audit file. No agent writes the report.
