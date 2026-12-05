@@ -14,19 +14,9 @@ import re
 import sys
 
 RULE = (
-    "Commit rule (ez-core): never write a commit message yourself. Every commit "
-    "message shown to the user comes from the olcm skill (one commit) or the ccf "
-    "skill (several commits), including a commit that a skill's flow asks for "
-    "(such as completing a task step) and a commit after a fix. A commit message "
-    "never carries an internal task id (no `Task: <id>` line); a task is named only "
-    "by its ticket. When work ends "
-    "with uncommitted changes, report what changed and say it is uncommitted; "
-    "do not volunteer a commit message or a commit command. Commit only after "
-    "the user picks a message. Two exceptions: while auto-run mode is on "
-    "(ez-core:auto-run), olcm commits with its variant 1 without asking "
-    "(olcm § 7); and in a repo under a folder of olcm's auto_commit_dirs "
-    "setting, olcm writes one message and commits it without asking "
-    "(olcm § 8)."
+    "Commit rule (ez-core): never write a commit message yourself; every one "
+    "comes from the olcm skill (one commit) or the ccf skill (several commits), "
+    "with no internal task id in it. Commit only as that skill says."
 )
 
 CCF = re.compile(
