@@ -159,20 +159,24 @@ Language-independent; a guide from step 2 overrides any item.
 ## 4. Parallel agents
 
 Count the files after scope expansion. Five or fewer: run everything inline.
-More than five: spawn three read-only `Explore` agents in one batch, each
-given the file list, the repo root and the guide paths:
+More than five: start three read-only agents in one batch, one per sweep,
+each given its sweep, the file list, the repo root and the guide paths:
 
-| Agent | Owns | Returns |
+| Sweep | Owns | Returns |
 | --- | --- | --- |
 | DRY + SSOT | both sweeps | commands run and their hits; candidates with a comparison per added file |
 | Language | language check and sibling conformance | violations with file:line, rule source, proposed severity |
 | Common | common check | violations with file:line, rule source, proposed severity |
 
-**Agent model**, whatever model the session itself runs:
+**Which agent**, whatever model the session itself runs:
 
-- Claude: Sonnet 5.5, the Agent tool's `model: sonnet`.
-- Codex: `gpt-6.1-terra`, named when the agents are spawned.
-- Cursor: no model set, so the agents follow the Auto picker.
+- Claude: this plugin's agent `ez-core:code-checker` (the Agent tool's
+  `subagent_type`). Its file sets the model, the effort and the read-only
+  tools and preloads this skill, so the call names no model and the prompt
+  holds only the four things above.
+- Codex: read-only agents on `gpt-6.1-terra`, named when they are spawned.
+- Cursor: read-only agents with no model set, so they follow the Auto
+  picker.
 
 Agents return unnumbered items. The main agent alone resolves the scope,
 merges (dedupes, settles severity, numbers the findings), fixes, asks and
