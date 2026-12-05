@@ -29,21 +29,30 @@ The user gets one pick they can act on, not a survey.
    3. project health: latest release, maintenance, deprecations, advisories;
    4. dated independent comparisons.
 
-   Check every claim that decides the pick against at least two sources. Run
+   Keep a list of every query run, as sent, and of every page opened in full
+   or known only from a search summary: the note lists them (step 4). Check
+   every claim that decides the pick against at least two sources. Run
    every check that can be run before replying, including ones you raised
    yourself.
 3. **Decide.** Rank against the constraints: fit with what exists,
    maintenance, security, simplicity, cost, performance (in that order unless
    the user named a priority). Pick one.
-4. **Save** the research as a note named `YYYYMMDD-HHmm-<slug>.md`, with
-   the question, timestamp, every option with its number and condition,
-   sources with dates, and what was not checked. Where it goes, in this
-   order:
+4. **Save** the research as a note named `YYYYMMDD-HHmm-<slug>.md`, in the
+   shape of the `research` skill's § Note: it starts with the question in the
+   user's words, then what was asked and searched (every query as sent), the
+   pages read in full against those known only from a search summary and those
+   that could not be opened, and what was not found; the findings and the
+   decision become every option with its number and condition, with sources
+   and their dates. Where it goes, in this order:
    1. the plugin setting `research_command`:
       `${user_config.research_command}` — not set when that value is empty
       or the settings file has no such key. Write the note to a temporary
       file, then run the command with these arguments added after it:
-      - a new note: `put <name> --new --file <temporary file>`;
+      - a new note: `put <name> --new --file <temporary file>`, with
+        `--project <project> --task <task id>` added when `put --help` lists
+        them (the project and task this research belongs to; the task the
+        session works on, or one created first when there is none; a note is
+        never saved without them where the command asks for them);
       - the user's pick: `append <name> --file <temporary file>`, the file
         holding only the text to add, starting with a blank line.
 
