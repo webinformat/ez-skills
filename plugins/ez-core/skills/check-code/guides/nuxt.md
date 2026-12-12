@@ -94,6 +94,9 @@ class strings.
 - Prefer `useFetch` / `useAsyncData` with stable keys; do not wrap the same
   endpoint in multiple places with different ad-hoc `fetch` calls.
 - Feature flags: `useFeatureFlag.ts` — not raw `runtimeConfig` in components.
+- Lists: a `server/api/` list route and the `useFetch` that calls it follow
+  [general.md § Bounded lists](./general.md#bounded-lists): the route takes a
+  page or limit it caps, the page renders one page.
 
 ---
 

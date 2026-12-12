@@ -111,6 +111,9 @@ its variables are typed; do not put multi-line logic inline in `app.use()`.
 - Define response schemas and validate outbound data that comes from an
   untrusted source (upstream APIs, model output) before returning it.
 - Return only the fields the client needs — never raw database rows.
+- A list route validates its `limit` and `cursor` in the query schema with a
+  maximum, and returns one page with the next cursor ([general.md § Bounded
+  lists](./general.md#bounded-lists)).
 
 ## Node.js runtime
 
@@ -163,6 +166,8 @@ its variables are typed; do not put multi-line logic inline in `app.use()`.
    `use()` or a shared `createMiddleware()` export.
 7. Business logic in handlers → move to `services/`.
 8. Upstream error text forwarded to the client → map to a stable code.
+9. A list route with no `limit` in its query schema → [general.md § Bounded
+   lists](./general.md#bounded-lists).
 
 ## Further reading
 

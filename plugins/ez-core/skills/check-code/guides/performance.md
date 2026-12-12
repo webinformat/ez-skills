@@ -383,8 +383,9 @@ most common main-thread regressions.
 
 - No heavy logic in templates — move to `computed` or composable.
 - Prefer CSS transforms/opacity for animations (compositor-friendly).
-- Large lists → virtualize or paginate; do not render hundreds of DOM nodes
-  when only ~10 are visible.
+- Lists: never render a whole collection ([general.md § Bounded
+  lists](./general.md#bounded-lists)). A page that is still long (a long
+  page of a feed) → virtualize it.
 - Tailwind: avoid enormous arbitrary class strings on hot paths; extract to
   component or `app.config.ts` variant.
 

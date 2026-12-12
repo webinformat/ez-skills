@@ -104,8 +104,10 @@ service is a Hono API.
    with `with` for nested reads where it removes manual joins and mapping.
 2. **Select only the columns the caller needs** — `db.select({ id, name })`
    or `columns: { … }`. Never return raw rows to the client.
-3. Bound every list query with `limit`; use keyset (cursor) pagination on an
-   indexed column for large tables instead of deep `offset`.
+3. Every list query is bounded ([general.md § Bounded
+   lists](./general.md#bounded-lists)): `.limit()` with the server's
+   maximum page size; keyset (cursor) pagination on an indexed column for
+   large tables instead of deep `offset`.
 4. **Avoid N+1** — never query inside a loop over rows; use a join,
    `inArray()`, or a relational `with`.
 5. Conditional filters: build an array of conditions and pass
@@ -197,7 +199,8 @@ service is a Hono API.
    `$inferInsert`.
 8. `relations()` without matching `.references()` → foreign key missing in
    the database.
-9. List endpoint without `limit` → bounded, paginated query.
+9. List query or endpoint without `.limit()` → [general.md § Bounded
+   lists](./general.md#bounded-lists).
 10. SQLite opened without `foreign_keys = ON` → constraints silently not
     enforced.
 

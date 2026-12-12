@@ -574,6 +574,8 @@ async function applyCode(code: string) {
   outside `useY`'s flow.
 - Prop-drilling shared state through many layers → a store or provide/inject.
 - `any` on API/DTO shapes → typed interfaces in the API layer.
+- `v-for` over every row an endpoint returned, or a list fetched with no page
+  or limit → [general.md § Bounded lists](./general.md#bounded-lists).
 - Layout, color, spacing, or transition styling in `<style scoped>` when
   Tailwind utilities or `<transition>` class props suffice → see **Styling —
   Tailwind over scoped CSS** above.

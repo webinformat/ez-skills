@@ -59,6 +59,16 @@ of each changed file. The original of a copy is by definition an unchanged
 file: audit only the diff and the copy is invisible. Candidates are read to
 judge the scope, not audited for their own faults.
 
+**List chain (required).** For every list the scope adds or changes, in the
+UI (a `v-for`, a `.map()` in JSX, a Blade `@foreach`, a table) or on the
+server (an endpoint, service or query that returns rows), follow the chain
+both ways through unchanged files: from the UI list to the composable,
+store or API client, the route, the service and the query; from a list
+endpoint to the screens that call it. Every link is audited against
+[general.md § Bounded lists](guides/general.md#bounded-lists), whatever
+the stack: an unbounded link outside the diff is a finding of the scope,
+because the changed list depends on it.
+
 ## 2. Rules to check against
 
 Read each in full this turn; a `grep` hit is evidence, not reading.
@@ -154,6 +164,7 @@ Language-independent; a guide from step 2 overrides any item.
 - Security basics: no secrets in code, input validated at boundaries, no SQL,
   shell or HTML built from input by string concatenation.
 - Environment values (URLs, hosts, ids) in config, not in code.
+- Lists bounded end to end, server and UI (§ 1 List chain).
 - Changed behavior has a test when the repo tests that area.
 
 ## 4. Parallel agents
@@ -203,7 +214,9 @@ incomplete** and what is missing:
    or symbols in scope.`
 3. Every applicable guide opened and read this turn, listed by path.
 4. Each changed file compared with its sibling.
-5. All four checks run on the changed lines. The task briefing explains why
+5. List chain traced for every list in scope, each link named with its
+   bound (page, cap or batch), or `No lists in scope.`
+6. All four checks run on the changed lines. The task briefing explains why
    code changed; it never replaces the audit.
 
 ## 7. Fix and ask

@@ -97,6 +97,11 @@ can autoload it (`App\` → `app/`, PSR-4).
   mutators return an `Attribute` instance.
 - **Scopes:** local scopes with the `#[Scope]` attribute on a protected
   method; repeated `where` chains become a scope.
+- **Lists:** an endpoint returns `paginate()`, `simplePaginate()` or
+  `cursorPaginate()` with a page size the server caps, never `get()` or
+  `all()` on a table that grows ([general.md § Bounded
+  lists](./general.md#bounded-lists)). Cursor pagination needs an
+  `orderBy` on a unique column (or unique set of columns).
 - **Large datasets:** `chunk()` / `lazy()` for batches; `chunkById()` /
   `lazyById()` when the loop updates the column it filters on. `cursor()`
   cannot eager load and can still exhaust memory.
@@ -215,6 +220,9 @@ numbers, RTL and Crowdin: [translations-laravel.md](./translations-laravel.md).
    → `__()` keys in the source locale.
 9. Workers not restarted after deploy → `queue:restart` in the deploy
    script.
+10. `get()` / `all()` returned from a list endpoint, or a `per_page` taken
+    from the request without a cap → [general.md § Bounded
+    lists](./general.md#bounded-lists).
 
 ## Further reading
 
