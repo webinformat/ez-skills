@@ -12,6 +12,19 @@
         ]
       }
     ],
+    "SubagentStop": [
+      {
+        "matcher": "^ez-core:code-checker$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/agent_run_log.py\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [

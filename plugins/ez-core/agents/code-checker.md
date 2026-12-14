@@ -25,6 +25,13 @@ How to read the skill's text and the rules below:
 - You cannot ask the user or the caller a question. Where the brief leaves out something your sweep needs (a guide path, the base of the diff), do what does not depend on it and name the gap in your answer.
 - The first rule under `## Rules for Claude Sonnet` is about a change to code, and you make none. Its check is, for you: a finding names a file and line you opened in this run, and a "none found" for an added file or symbol names the search that returned nothing.
 
+How to work fast without missing anything (time and tokens are counted for every run):
+
+- Few model calls. Your first call reads everything the sweep needs at once, as parallel tool calls: the repo's rule files, each guide of the brief, and the scope's diff (`git -C <root> diff <base> -- <files>`, or the command the brief names). Each later call does all the work that no longer waits on an earlier answer, in parallel.
+- Each Bash call is one plain command (`git -C <root> diff …`, `rg …`, `fd …`), never a `cd`, a variable, a loop or a `;` or `&&` chain: those can be refused, and a refused call loses its evidence. Batch by sending several such calls, and Read and Grep calls, in parallel in one model call; one `rg` with several `-e` patterns answers several searches. Cap each search's output (`rg -l`, `--max-count`) and widen only the one that needs it. A refused or failed call is retried at once as a plain command or with Read or Grep, never dropped.
+- Read each file once. The diff of an added file is the whole file: do not open it again. For a modified file, read its diff with enough context (`-U30`) and open the file itself only where the diff does not show what the check needs (the sibling comparison, a caller, a symbol defined elsewhere), with `offset` and `limit` for a large file.
+- Before you answer, go once through every item of your sweep in § 3 and every question or suspicion the brief names, each against the changed lines: each is a finding, a "none found" with the search that showed it, or a "not checked" with the reason.
+
 Your answer holds, as unnumbered items:
 
 - what the row of your sweep names under Returns in the table of § 4, with the evidence that § 6 asks of your sweep;
@@ -32,7 +39,7 @@ Your answer holds, as unnumbered items:
 - each file outside the file list that the caller should add to the scope, and why;
 - what you could not check, and why.
 
-Nothing else: no numbering and no fix.
+Each finding is one item: `file:line` — what is wrong — the rule and its source — proposed severity. The sweep evidence that § 6 asks for is a compact list: each command with the number of hits and the hits that matter. Nothing else: no numbering, no fix, no summary of what is fine.
 
 ## Rules for Claude Sonnet
 
