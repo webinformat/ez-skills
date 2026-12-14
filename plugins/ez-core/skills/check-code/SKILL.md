@@ -165,6 +165,9 @@ Language-independent; a guide from step 2 overrides any item.
   shell or HTML built from input by string concatenation.
 - Environment values (URLs, hosts, ids) in config, not in code.
 - Lists bounded end to end, server and UI (§ 1 List chain).
+- Outside calls, abuse limits, sessions, submits, loading, empty and error
+  states, logs: [general.md § Outside calls](guides/general.md#outside-calls)
+  to § Logs and error capture.
 - Changed behavior has a test when the repo tests that area.
 
 ## 4. Parallel agents
