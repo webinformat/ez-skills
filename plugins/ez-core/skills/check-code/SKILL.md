@@ -2,14 +2,16 @@
 name: check-code
 description: >-
   Audits changed or named code for DRY (duplicates and near-copies, including
-  originals outside the diff), single source of truth, the language's and
-  framework's best practices, and common best practices, against the
-  project's own coding guides first. Fixes obvious findings, then asks fix or
-  skip per finding (`auto-fix=false` asks about every one). Use when the user
+  originals outside the diff), single source of truth, whether the change
+  follows the existing code that does the same job (how it is built and the
+  rules it enforces), the language's and framework's best practices, and
+  common best practices, against the project's own coding guides first.
+  Fixes obvious findings, then asks fix or skip per finding
+  (`auto-fix=false` asks about every one). Use when the user
   says check-code or check code, asks for a code audit, asks whether new code
-  duplicates something that already exists, wants code checked for DRY, SSOT
-  or best practices, or invokes /check-code. Not for bug hunting
-  (/code-review) or lint.
+  duplicates something that already exists or follows the existing patterns
+  and logic, wants code checked for DRY, SSOT or best practices, or invokes
+  /check-code. Not for bug hunting (/code-review) or lint.
 argument-hint: "[paths | base-branch] [auto-fix=false]"
 ---
 
@@ -19,9 +21,12 @@ argument-hint: "[paths | base-branch] [auto-fix=false]"
 
 Arguments: `$ARGUMENTS`
 
-Four checks over a scope: **DRY**, **SSOT**, **language best practices** and
-**common best practices**. Bugs are `/code-review`'s job and style errors the
-linter's: passing lint or a clean `/code-review` is never a clean check-code.
+Five checks over a scope: **DRY**, **SSOT**, **pattern and logic**,
+**language best practices** and **common best practices**. Bugs are
+`/code-review`'s job and style errors the linter's: passing lint or a clean
+`/code-review` is never a clean check-code. A rule the existing code applies
+and the change skips is check-code's (§ 3 Pattern and logic): `/code-review`
+looks for correctness bugs, not for what the code doing the same job does.
 
 ## Settings
 
@@ -54,9 +59,10 @@ no such key.
 Leave out lockfiles, generated output, vendored code and binaries.
 
 **Scope expansion (required).** Add every candidate the DRY and SSOT sweeps
-turn up, including unchanged files outside the diff, and the nearest sibling
-of each changed file. The original of a copy is by definition an unchanged
-file: audit only the diff and the copy is invisible. Candidates are read to
+turn up, including unchanged files outside the diff, and the analogues the
+pattern and logic check finds for each change. The original of a copy is
+by definition an unchanged file: audit only the diff and the copy is
+invisible. Candidates are read to
 judge the scope, not audited for their own faults.
 
 **List chain (required).** For every list the scope adds or changes, in the
@@ -90,7 +96,7 @@ Precedence: repo rules > shared guides > official sources > general
 knowledge. Every finding cites the rule it breaks; a preference with no
 source is at most `nit`.
 
-## 3. The four checks
+## 3. The five checks
 
 ### DRY — duplication sweep
 
@@ -137,16 +143,52 @@ translation or design token the scope adds or changes, find its owner. Flag:
 
 Owners that already disagree → `critical`; otherwise `major`.
 
+### Pattern and logic — follow the existing code
+
+For every function, endpoint, handler, query, job, component or form the
+scope adds or changes, find the existing code that does the same job (its
+analogues), then check that the change is built the same way and enforces
+the same rules. Record each search with what it returned, as for DRY.
+
+1. **Find the analogues**, from the repo root:
+   - same data: other code that reads or writes the same model, table,
+     store or API resource (`rg` on its name and on the endpoint path);
+   - same place: the siblings in the same folder, route group, controller,
+     service or module;
+   - same role: the DRY role search (other forms, other list endpoints,
+     other jobs);
+   - same history: the files that most often change with the changed file
+     (`git log --format= --name-only -n 30 -- <file>`).
+
+   Read the closest two or three. None found → `no analogue`, with the
+   searches that found none.
+2. **How it is built:** the helpers, base classes and abstractions the
+   analogues use; the layers a call passes through (controller → service →
+   repository, component → composable → API client); data flow and state;
+   error handling and the response or error shape; naming, file placement,
+   size, i18n and styling.
+3. **What it enforces:** validation of the same inputs; authentication,
+   permission, ownership and tenant or region scoping; which states allow
+   the action and which state follows; calculations and rounding (prices,
+   totals, dates, time zones); defaults, limits and edge cases (empty, null,
+   zero, duplicate); side effects the analogues always do (transaction,
+   audit log, event, cache clear, notification).
+4. **Divergence:** each difference is a finding that names the change's
+   line and the analogue's line. A rule the analogues apply and the change
+   skips or applies differently, so the behavior differs → `critical`; a
+   different way of building the same thing → `major`.
+5. **Not a finding:** a difference the change makes on purpose, when the
+   briefing, the request or a comment says why; name it in the report. When
+   the analogue is the one that breaks a rule from § 2, say so and do not
+   copy it. When the analogues disagree among themselves, name the pattern
+   most of them follow and the one the guides back; the change follows
+   that one.
+
 ### Language and framework best practices
 
 Check against the rules from step 2: idioms, naming, file placement, where
 logic lives (component, hook or composable, util, service, store), typing,
 framework rules (reactivity, SSR safety, hook rules), styling, i18n.
-
-**Sibling conformance.** Name each changed file's nearest existing analogue
-and compare placement, naming, where logic lives, size, error-handling shape,
-i18n and styling. A divergence is a finding that cites the sibling's path.
-When the sibling is the one that is wrong, say so and do not copy it.
 
 ### Common best practices
 
@@ -173,13 +215,14 @@ Language-independent; a guide from step 2 overrides any item.
 ## 4. Parallel agents
 
 Count the files after scope expansion. Five or fewer: run everything inline.
-More than five: start three read-only agents in one batch, one per sweep,
+More than five: start four read-only agents in one batch, one per sweep,
 each given its sweep, the file list, the repo root and the guide paths:
 
 | Sweep | Owns | Returns |
 | --- | --- | --- |
 | DRY + SSOT | both sweeps | commands run and their hits; candidates with a comparison per added file |
-| Language | language check and sibling conformance | violations with file:line, rule source, proposed severity |
+| Pattern and logic | pattern and logic check | the analogues of each changed unit with the searches that found them; divergences with the change's and the analogue's file:line, proposed severity |
+| Language | language check | violations with file:line, rule source, proposed severity |
 | Common | common check | violations with file:line, rule source, proposed severity |
 
 **Which agent**, whatever model the session itself runs:
@@ -216,10 +259,12 @@ incomplete** and what is missing:
 2. Reuse table filled: one row per added file or symbol, or `No added files
    or symbols in scope.`
 3. Every applicable guide opened and read this turn, listed by path.
-4. Each changed file compared with its sibling.
+4. Each changed unit compared with its analogues for how it is built and
+   what it enforces, each analogue named by path, or `no analogue` with the
+   searches that found none.
 5. List chain traced for every list in scope, each link named with its
    bound (page, cap or batch), or `No lists in scope.`
-6. All four checks run on the changed lines. The task briefing explains why
+6. All five checks run on the changed lines. The task briefing explains why
    code changed; it never replaces the audit.
 
 ## 7. Fix and ask

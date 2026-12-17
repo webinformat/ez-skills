@@ -2,7 +2,8 @@
 name: check-code-full
 description: >-
   Full review chain over one scope, in this order: the check-code skill (DRY,
-  SSOT and best practices; it moves and merges code), then a bug review that
+  SSOT, the existing code's patterns and logic, and best practices; it moves
+  and merges code), then a bug review that
   applies its fixes (/code-review high --fix in Claude Code), then a security
   review (/security-review in Claude Code) whose findings are fixed or asked
   one by one, so the last two reviews see the final code. /simplify runs only

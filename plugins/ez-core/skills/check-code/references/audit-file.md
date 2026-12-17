@@ -39,7 +39,7 @@ and write once more.
 
 ## 1. Scope
 
-<the files reviewed>. Scope expansion pulled in <candidate and sibling files>.
+<the files reviewed>. Scope expansion pulled in <candidate and analogue files>.
 
 ## 2. Findings
 
