@@ -2,7 +2,7 @@
 name: code-checker
 description: Runs one sweep of the check-code skill over a file list (the DRY and SSOT sweeps, the pattern and logic check, the language and framework check, or the common check) and answers what it found with the evidence. Started by check-code § 4 for a scope too large to check inline; it reads and searches only, fixes nothing and writes no report.
 model: sonnet
-effort: high
+effort: medium
 tools: Read, Grep, Glob, Bash
 skills:
   - ez-core:check-code
