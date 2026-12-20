@@ -24,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -33,7 +34,8 @@ AGENT = "ez-core:frame-describer"
 MERGE_MODEL = "sonnet"
 # A claude -p run reads the install's CLAUDE.md files and memory unless these are set, and its user settings bring
 # the enabled plugins' hooks, skills and output style; none of them belongs in a describer's, the merge's or the
-# runner's prompt. --setting-sources project leaves the user settings out; the work folder has no project settings.
+# runner's prompt. --setting-sources project leaves the user settings out; the work folder has no project settings:
+# run.py makes it new, and only the user can open it.
 NO_RULES = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 COMMON = ["--output-format", "json", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "project",
           "--settings", json.dumps({"disableAllHooks": True})]
@@ -45,6 +47,16 @@ PICTURE = {"pan_right": "picture moves left", "pan_left": "picture moves right",
 # Model limits in a run's modelUsage, which are not counts to add up.
 NOT_SUMMED = {"contextWindow", "maxOutputTokens"}
 EDGE_FROM = {"right": "left", "left": "right", "down": "top", "up": "bottom"}
+
+
+def rule_safe(path):
+    """Exit when a path that goes into a prompt or a permission rule holds a line break, another control or format
+    character, or a `*`, `?`, `[` or `]`, which a permission rule reads as a wildcard or a glob."""
+    bad = [c for c in str(path) if c in "*?[]" or unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp")]
+    if bad:
+        sys.exit(f"the path holds a line break, a control character or one of * ? [ ]: {str(path)!r}; "
+                 "rename or move it")
+    return path
 
 
 def load(path):
@@ -156,8 +168,9 @@ def claude(cmd, prompt, cwd, timeout, extra_env=None):
 
 
 def describe_one(brief, work, timeout):
+    frames = f"Read(/{work / 'frames'}/**)"  # an absolute path rule starts with //
     cmd = ["claude", "-p", "--agent", AGENT, "--plugin-dir", str(PLUGIN_ROOT),
-           "--permission-mode", "dontAsk", "--allowedTools", "Read", "--tools", "Read", *COMMON]
+           "--permission-mode", "dontAsk", "--allowedTools", frames, "--tools", "Read", *COMMON]
     prompt = (f"Describe this run. The brief:\n\n{brief.read_text()}")
     data, err = claude(cmd, prompt, work, timeout)
     if data is not None:
@@ -247,7 +260,7 @@ def main():
         sys.exit("--run-frames must be at least 2")
     if args.action != "briefs" and args.action != "usage" and not shutil.which("claude"):
         sys.exit("claude not found on PATH")
-    work = args.dir.resolve()
+    work = rule_safe(args.dir.resolve())
     if args.action in ("briefs", "all"):
         briefs(work, args.run_frames)
     if args.action in ("describe", "all"):

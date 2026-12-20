@@ -33,12 +33,18 @@ LONG_BASH = {"BASH_DEFAULT_TIMEOUT_MS": "900000", "BASH_MAX_TIMEOUT_MS": "180000
 
 
 def work_folder(root, video):
+    """A new folder that only the user can open: --setting-sources project reads the runs' settings from it."""
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
     base = root / f"{video.stem}-{datetime.now():%Y%m%d-%H%M}"
     work, n = base, 1
-    while work.exists():
-        n += 1
-        work = base.with_name(f"{base.name}-{n}")
-    work.mkdir(parents=True)
+    while True:
+        try:
+            work.mkdir(mode=0o700)  # fails on anything already there, a link included
+            break
+        except FileExistsError:
+            n += 1
+            work = base.with_name(f"{base.name}-{n}")
+    work.chmod(0o700)  # mkdir's mode is cut by the umask
     return work
 
 
@@ -51,10 +57,9 @@ def commands(video, work, args):
     retry = [f"{describe_py} describe {q(work)} --jobs {args.jobs}",
              f"{describe_py} merge {q(work)}",
              f"{describe_py} usage {q(work)}"]
-    allowed = [f"Bash(python3 -I {q(SCRIPTS / 'extract_frames.py')} *)",
-               f"Bash(uv run -q {q(SCRIPTS / 'motion.py')} *)",
-               f"Bash({describe_py} *)",
-               f"Read(/{work}/**)"]  # an absolute path rule starts with //
+    # A Bash rule with no * allows only that exact command; describe.rule_safe keeps every *, ?, [ and ] out of the
+    # paths.
+    allowed = [f"Bash({c})" for c in run + retry] + [f"Read(/{work}/**)"]  # an absolute path rule starts with //
     return run, retry, allowed
 
 
@@ -80,12 +85,12 @@ def main():
     missing = [t for t in TOOLS if not shutil.which(t)]
     if missing:
         sys.exit(f"not found on PATH: {', '.join(missing)}")
-    video = args.video.expanduser().resolve()
+    video = describe.rule_safe(args.video.expanduser().resolve())
     if not video.is_file():
         sys.exit(f"no such file: {args.video}")
     if args.fps <= 0 or args.run_frames < 2 or args.jobs < 1:
         sys.exit("--fps must be above 0, --run-frames at least 2 and --jobs at least 1")
-    work = work_folder(args.out_root.expanduser().resolve(), video)
+    work = work_folder(describe.rule_safe(args.out_root.expanduser().resolve()), video)
     run, retry, allowed = commands(video, work, args)
     cmd = ["claude", "-p", "--agent", RUNNER, "--plugin-dir", str(describe.PLUGIN_ROOT),
            "--permission-mode", "dontAsk", "--tools", "Bash,Read", "--allowedTools", *allowed, *describe.COMMON]
