@@ -35,7 +35,7 @@ Says whether the people, animals, buildings and objects in one generated image h
    uv run -q ${CLAUDE_PLUGIN_ROOT}/skills/check-proportions/scripts/check_proportions.py <image> [--reference <photo> ...] [--brief "<text>"] --out-root <temp>/check-proportions
    ```
 
-   - `--out-root`: the temp folder the user's rules name, with `check-proportions` under it; the rules name none → leave the option out (the system temp folder). The run's work folder is `<out-root>/<image name>-<YYYYMMDD-HHMMSS>`: the copies, the tiles and `result.json` stay there; nothing goes in a repo.
+   - `--out-root`: the temp folder the user's rules name, with `check-proportions` under it; the rules name none → leave the option out (the system temp folder). The run's work folder is `<out-root>/<image name>-<YYYYMMDD-HHMMSS>`: the copies, the tiles and `result.json` stay there; nothing goes in a repo. The script refuses an out-root that is not the user's own or that group or others can write to, and checks the work folder again before each `claude -p` call.
    - `--model <name>`: only when the user asks for another model.
 
    The session does not measure or judge the image itself, before or after: the command's output is the answer.

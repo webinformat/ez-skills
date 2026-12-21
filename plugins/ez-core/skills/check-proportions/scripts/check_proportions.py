@@ -32,6 +32,7 @@ import json
 import math
 import os
 import shutil
+import stat
 import statistics
 import subprocess
 import sys
@@ -162,9 +163,22 @@ def rule_safe(path):
     return path
 
 
+def own_folder(path, what, private=False):
+    """Exit unless path is a real folder, not a link, that the user owns and that group and others cannot write to
+    (private: that only the user can open, mode 700). Another user who can write to the out-root could put a folder of
+    their own, with their own .claude/settings.json, in the work folder's place before a claude -p call starts."""
+    st = os.lstat(path)
+    mode = stat.S_IMODE(st.st_mode)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or (mode != 0o700 if private else mode & 0o022):
+        sys.exit(f"{what} must be {'a mode-700' if private else 'a'} folder of your own, not a link, that group and "
+                 f"others cannot write to: {path} (mode {mode:o}, owner {st.st_uid})")
+    return path
+
+
 def work_folder(root, image):
     """A new folder that only the user can open: --setting-sources project reads the runs' settings from it."""
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    own_folder(root, "--out-root")
     base = root / f"{image.stem}-{datetime.now():%Y%m%d-%H%M%S}"
     work, n = base, 1
     while True:
@@ -175,7 +189,7 @@ def work_folder(root, image):
             n += 1
             work = base.with_name(f"{base.name}-{n}")
     work.chmod(0o700)  # mkdir's mode is cut by the umask
-    return rule_safe(work)
+    return own_folder(rule_safe(work), "the work folder", private=True)
 
 
 def prepare(src, work, label):
@@ -207,6 +221,7 @@ def claude(work, model, system, prompt, schema, timeout):
     cmd = ["claude", "-p", "--model", model, "--allowedTools", f"Read(/{work}/**)",  # absolute path rule: //
            "--json-schema", json.dumps(schema), "--system-prompt", system, *COMMON]
     env = {**os.environ, **NO_RULES}
+    own_folder(work, "the work folder", private=True)  # again, right before the run reads its settings there
     try:
         p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=work, env=env, timeout=timeout,
                            check=False)
@@ -460,7 +475,10 @@ def main():
     for f in [args.image, *args.reference]:
         if not f.is_file():
             sys.exit(f"no such file: {f}")
-    work = work_folder(rule_safe(args.out_root.expanduser().resolve()), args.image)
+    out_root = args.out_root.expanduser()
+    if out_root.is_symlink():  # resolve() below would follow it and hide it from own_folder
+        sys.exit(f"--out-root must be a folder of your own, not a link: {out_root}")
+    work = work_folder(rule_safe(out_root.resolve()), args.image)
     try:
         img = prepare(args.image, work, "image")
         refs = [prepare(r, work, f"reference-{i}") for i, r in enumerate(args.reference, 1)]
