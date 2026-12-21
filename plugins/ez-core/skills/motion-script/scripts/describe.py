@@ -7,7 +7,7 @@ Works in the folder where extract_frames.py wrote manifest.json and motion.py wr
     describe.py describe <dir>   run each brief through `claude -p --agent ez-core:frame-describer` (Haiku),
                                  a few at a time, into runs/run_NN.txt and runs/run_NN.json
     describe.py merge    <dir>   merge every run's lines and the measured events with `claude -p --model sonnet`
-                                 into script.md
+                                 into script.md and summary.md
     describe.py usage    <dir>   sum the tokens and cost of every claude -p run (and run.py's runner) into usage.json
     describe.py all      <dir>   the four in that order
 
@@ -32,6 +32,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 AGENT = "ez-core:frame-describer"
 MERGE_MODEL = "sonnet"
+SUMMARY_MARK = "=== SUMMARY ==="  # also written in merge.md
 # A claude -p run reads the install's CLAUDE.md files and memory unless these are set, and its user settings bring
 # the enabled plugins' hooks, skills and output style; none of them belongs in a describer's, the merge's or the
 # runner's prompt. --setting-sources project leaves the user settings out; the work folder has no project settings:
@@ -218,8 +219,11 @@ def merge(work, timeout):
         (work / "merge.json").write_text(json.dumps(data, indent=2) + "\n")
     if err:
         sys.exit(f"merge: {err}")
-    (work / "script.md").write_text(unfenced(data["result"]) + "\n")
-    print(f"script -> {work / 'script.md'}")
+    script, _, summary = data["result"].partition(SUMMARY_MARK)
+    (work / "script.md").write_text(unfenced(script) + "\n")
+    summary = unfenced(summary)
+    (work / "summary.md").write_text(summary + "\n" if summary else "")
+    print(f"script -> {work / 'script.md'}; summary -> {work / 'summary.md'}" + ("" if summary else " (empty)"))
 
 
 def usage(work):

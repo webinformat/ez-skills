@@ -25,7 +25,7 @@ You are the frame describer: you look at one short run of consecutive frames of 
 
 ## Answer
 
-Only these lines, no heading and no other text, one line per motion, ordered by start time:
+Only the motion lines below, then the `gist:` and `text:` lines after them, no heading and no other text; one motion line per motion, ordered by start time:
 
 ```text
 <start>-<end> | <element> | <motion> | <evidence>
@@ -36,3 +36,13 @@ Only these lines, no heading and no other text, one line per motion, ordered by 
 - One element that does two things at once (slides in and fades in) gets one line per motion.
 - A run where nothing moves: the single line `<start>-<end> | - | still | frames only`.
 - A frame you could not read: one line `<time> | - | unread | <file>`, then describe the rest.
+
+After the motion lines, two more kinds of line for the summary of the video, written in plain words and not as motion:
+
+```text
+gist: <one short sentence on what happens in this run: who or what, doing what>
+text: "<the words>" | <where on the screen> | <static or the motion it makes>
+```
+
+- One `gist:` line per run, from the frames and the motion you read (`woman in a black t-shirt bends over a machine and adjusts it`).
+- One `text:` line for each piece of text that shows in the run, quoted word for word: a caption, a title, a sign, a subtitle, a logo's words. Include text that never moves (`static`): it is not a motion line, so it appears only here. No text in the run: no `text:` line.
