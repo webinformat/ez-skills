@@ -165,8 +165,9 @@ paths changed.
 - Stage by path only, never `git add -A` or `git add .`.
 - Code in the group: before staging, run the project's format script (else
   its configured formatter) and lint script (else its configured linter) on
-  the group's paths; add the files they change to the group. Skip for
-  docs-only groups.
+  the group's paths, on the machine and with the command the user's rules
+  name for them; add the files they change to the group. Skip for docs-only
+  groups.
 - Pre-commit hook fails → fix it and make a new commit; never amend.
 - Never push unless asked.
 

@@ -274,7 +274,8 @@ After the merge, worst first.
 - **auto-fix on (default):** apply every fix that is obvious from the rule
   and the code, including ones that remove, rename or move code; invoking
   check-code approves those. Then run the project's lint and type-check
-  scripts on the touched files and fix what they report. Report the fixes in
+  scripts on the touched files, on the machine and with the command the
+  user's rules name for them, and fix what they report. Report the fixes in
   one short summary, then ask about the rest.
 - **auto-fix off:** no fix before the user answers `fix` on that finding.
 - **Not obvious:** two reasonable fixes exist, the fix changes a public API
