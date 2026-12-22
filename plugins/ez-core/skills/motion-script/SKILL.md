@@ -25,7 +25,7 @@ Writes the motion script of one video. The session that asks starts one command 
   - `run.py`: the tools check, the work folder, the runner, the runner's cost;
   - `extract_frames.py`: frames at a set rate, each frame's time, scene cuts;
   - `motion.py`: OpenCV motion between consecutive frames, as numbers and events;
-  - `describe.py`: one brief per run of frames, the `frame-describer` agent on each run (Haiku 5.5), the merge (Sonnet 5.5; writes `script.md` and `summary.md`), the usage.
+  - `describe.py`: one brief per run of frames, the `frame-describer` agent on each run (Haiku 5.5), the merge (Sonnet 5.6; writes `script.md` and `summary.md`), the usage.
 - Agents: `${CLAUDE_PLUGIN_ROOT}/agents/motion-script-runner.md` (`model: haiku`) and `${CLAUDE_PLUGIN_ROOT}/agents/frame-describer.md` (`model: haiku`). The scripts load them from this plugin's folder with `--plugin-dir`, so the agents next to the scripts run.
 - Merge prompt: `${CLAUDE_PLUGIN_ROOT}/skills/motion-script/references/merge.md`.
 - Needs `ffmpeg` and `ffprobe`, `yt-dlp` (only for a URL), `uv` (it fetches OpenCV and NumPy for `motion.py` only, no global install), and the `claude` CLI signed in.
@@ -54,7 +54,7 @@ The command's output, as it printed it:
 1. For a URL, first the line `downloaded: <path>`. Then the first line: the video, how many motions the script has, and the path of `script.md`.
 2. The script, in a `text` block: `<m:ss.s>-<m:ss.s>  <element> <motion>`, one line per motion, ordered by start time.
 3. The summary, in plain text: 3 to 5 sentences or a few short bullets on what happens in the video as a viewer would tell it, with every piece of on-screen text quoted, also text that stays on screen and never moves (the script lists only what moves, so such text is only here).
-4. The cost: the runner's `Cost:` line (the total and each model's cost: `claude-haiku-5-5` for the describers, `claude-sonnet-5-5` for the merge), then `run.py`'s `Runner` line (the runner's own cost and the total with it).
+4. The cost: the runner's `Cost:` line (the total and each model's cost: `claude-haiku-5-5` for the describers, `claude-sonnet-5-6` for the merge), then `run.py`'s `Runner` line (the runner's own cost and the total with it).
 5. Each frame the describers could not read, one line each.
 
 ## How it works

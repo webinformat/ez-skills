@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 # USD per million tokens: input, cache write, cache read, output.
-PRICES = {"claude-sonnet-5-5": (2.0, 4.0, 0.10, 10.0)}
+PRICES = {"claude-sonnet-5-6": (2.0, 4.0, 0.10, 10.0), "claude-sonnet-5-5": (2.0, 4.0, 0.10, 10.0)}
 USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "ez-skills"
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
