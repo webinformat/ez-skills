@@ -3,12 +3,12 @@ name: fc
 description: >-
   Figma cache ("ensure cached"): saves Figma MCP read responses (design
   context, metadata, variables, screenshots, images, assets) as JSON files in
-  a cache folder, re-fetches entries older than seven days, keeps a category
-  index, and makes every UI value come from cached node data with its cached-at
-  time, never from a screenshot. Use whenever a Figma design URL appears, the
-  agent needs a Figma frame or value for the current task, the user asks to
-  cache, refresh or ensure Figma frames or export Figma assets, says fc, or
-  invokes /fc.
+  a cache folder, finds values and images in that cache instead of reading
+  Figma again, keeps a category index, and makes every UI value come from
+  cached node data with its cached-at time, never from a screenshot. Use
+  whenever a Figma design URL appears, the agent needs a Figma frame or value
+  for the current task, the user asks to cache, refresh or ensure Figma frames
+  or export Figma assets, says fc, or invokes /fc.
 ---
 
 # fc — Figma cache
@@ -28,15 +28,41 @@ happens only inside the fetch script, on a miss or a stale entry.
 Below, `<cache>` is the cache folder and `fetch` / `index` are
 `python3 <script> --cache-root <cache>`.
 
+## Rules for reading Figma
+
+Figma limits the reads per day. These rules hold always, also in auto-run and
+auto mode.
+
+1. **Look in the cache first.** A link read in the last 7 days is a file with
+   its texts, styles and image addresses. Find what you need in that file; do
+   not read Figma again for it.
+2. **Read each link the user gave once** (in the chat or the ticket), with this
+   skill's fetch script only: never with a Figma MCP tool (except `whoami`),
+   the Figma server or a script of your own.
+3. **Images: find and save them without asking.** The cached answer names each
+   image (`img…`); `--save-files` saves it with no new read (§ Asset files).
+4. **The page is too large.** Figma then answers with an outline only (layer
+   names and ids) and tells you to read every sublayer: do not. Find the
+   section you need in that outline and read that one section, without asking:
+   one such read per link the user gave. The task needs more sections → list
+   them and ask once; one yes covers that list.
+5. **Not found right away → stop.** Say what is missing and ask the user for
+   its link. Never search layer by layer, guess an id, or read again hoping for
+   a better answer.
+6. **Never in a loop, a batch or a script, never several at once.** One
+   command, look at the answer, then decide.
+7. **An error or a rate limit → stop** and tell the user. No retry.
+
+Any other read (another action, a refresh) needs the user's yes first.
+
 ## Always ensure cached
 
 Whenever a Figma design URL appears in the user's message or the task needs a
 frame:
 
-1. Run **Ensure cached** in the same turn, before using the spec, fixing any
-   UI value or citing Figma in a plan.
-2. Do not call a Figma MCP tool yourself for a read the fetch script can do.
-3. Never write cache JSON by hand from MCP output.
+1. Run **Ensure cached**, within the rules above, before using the spec, fixing
+   any UI value or citing Figma in a plan.
+2. Never write cache JSON by hand from MCP output.
 
 `whoami` is always live and never cached.
 
@@ -49,8 +75,8 @@ frame:
    `<fileKey>__pages.json`.
 3. **Fresh hit** (file exists, `cachedAt` at most 7 days old, UTC): read it and
    use only its `response` field. No MCP call.
-4. **Miss or stale:** run `fetch --url '<url>' --action <action>`, then read
-   the written file.
+4. **Miss or stale:** when the rules above allow the read, run
+   `fetch --url '<url>' --action <action>`, then read the written file.
    - Needs the Figma desktop app with the Dev Mode MCP Server on
      (`http://127.0.0.1:3845/mcp`). Unreachable → tell the user to turn it on
      (Figma desktop → Preferences → Enable Dev Mode MCP Server); no retry loop.
@@ -71,9 +97,9 @@ asks (`--include-screenshot`).
 
 ## Freshness
 
-- TTL is 7 days. The script re-fetches a stale entry by itself (prints
-  `cache stale: … — refreshing`).
-- `--refresh` always re-fetches; so does an explicit user ask to refresh.
+- TTL is 7 days. The script reads a stale entry from Figma again by itself, so
+  check `cachedAt` in the file before you run it.
+- `--refresh` always reads again; use it only when the user asks to refresh.
 - `--no-refresh-stale` keeps an old file; use it only when the user asks.
 
 ## Citing cache in replies
@@ -93,15 +119,16 @@ value that exists nowhere in the design system.
 - Values come from `get_design_context` fills, `get_variable_defs`, or the
   design-system palette frame, each cached as above.
 - When the cached payload lacks a value (structure-only `get_design_context`
-  is common), fetch that node or its `get_variable_defs` and cache it too.
+  is common), read the section that holds it, as the rules above allow, and
+  cache it too.
 - When the data cannot be had, ask. Never sample pixels, eyedrop a PNG, or
   infer a token by comparing a render with the palette.
 - This holds for every value: colours, radii, gaps, font sizes, opacity.
 
 Bad: the cached context has no fills, so the agent samples a badge from the
 PNG (`#FF8477`), ships that hex, then invents a new token for it; the real
-fill was an existing token with opacity. Good: the agent fetches
-`get_variable_defs` for the node, reads the token, ships it, and the cache now
+fill was an existing token with opacity. Good: the agent asks for one read of
+`get_variable_defs` on the node, reads the token, ships it, and the cache now
 holds the fills. Good: Figma desktop is closed, so the agent reports the
 blocker and asks for the fill.
 
@@ -178,15 +205,14 @@ The index files are generated; never edit them by hand.
 ## User invoke (`/fc`)
 
 `/fc <url> [<url> …]`, optionally with an action (`/fc get_metadata <url>`).
-Run **Ensure cached** per URL; on a miss, ask the category question if needed
-and list the URLs before fetching. Report per URL: fresh hit (path,
+Run **Ensure cached** per URL, one after the other; on a miss, ask the category
+question first if needed. Report per URL: fresh hit (path,
 `cachedAt`, category), stale refreshed (old and new `cachedAt`), written
 (path, size, category), or failed (reason).
 
 ## Do not
 
 - Cache `whoami`.
-- Call a Figma MCP tool when a fresh cache file exists.
 - Cite cached Figma values without their cached time.
-- Retry in a loop on rate-limit or quota errors: use the cache if present,
-  otherwise tell the user and stop.
+- Retry on a rate-limit or quota error: use the cache if present, otherwise
+  tell the user and stop.
