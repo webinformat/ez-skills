@@ -2,6 +2,7 @@
 """Make the motion script of one video in the motion-script-runner agent and print its answer.
 
     run.py <video file or http(s) URL> [--out-root <folder>] [--fps <n>] [--run-frames <n>] [--jobs <n>]
+           [--save] [--examples-command <command>] [--examples-step]
 
 A URL is first downloaded with yt-dlp (one video, no cookies) into <out-root>/downloads. Checks the tools, makes a
 new work folder, <out-root>/<video name>-<YYYYMMDD-HHMM>, and starts the runner
@@ -10,6 +11,9 @@ memory, hooks or user settings of the session that starts it. The runner runs ex
 `describe.py all` in the work folder and answers the script, the summary, the cost and the unread
 frames. This script then adds the runner's own run to usage.json and prints the answer and one line with the
 runner's cost and the new total.
+
+--save also saves the run as an example (save.py), here and not in the runner, after the answer is printed. A video
+saved before is not run again: the command prints where it is saved and stops.
 
 Standard library only; run with `python3 -I`.
 """
@@ -29,6 +33,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # no __pycache__ in the plugin folder
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves the script's own folder off sys.path
 import describe  # noqa: E402
+import save  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent
 RUNNER = "ez-core:motion-script-runner"
@@ -51,7 +56,8 @@ def own_folder(path, what, private=False):
 
 
 def download(url, root):
-    """Download the one video at an http(s) URL with yt-dlp into <root>/downloads and return its file."""
+    """Download the one video at an http(s) URL with yt-dlp into <root>/downloads and return its file and its
+    source (save.source_of)."""
     if not shutil.which("yt-dlp"):
         sys.exit("not found on PATH: yt-dlp (needed for a URL)")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -59,16 +65,22 @@ def download(url, root):
     folder = root / "downloads"
     folder.mkdir(mode=0o700, exist_ok=True)
     own_folder(folder, "the downloads folder")
-    cmd = ["yt-dlp", "--no-playlist", "--no-config", "-f", "bv*[height<=1080]/b", "--merge-output-format", "mp4",
-           "-P", str(folder), "-o", "%(extractor)s-%(id)s.%(ext)s", "--print", "after_move:filepath", "--", url]
+    cmd = [*save.YTDLP, "--force-overwrites",
+           "-f", "bv*[height<=1080]+ba/bv*[height<=1080]/b", "--merge-output-format", "mp4",
+           "-P", str(folder), "-o", "%(extractor)s-%(id)s.%(ext)s",
+           "--print", f"after_move:{save.FACTS}", "--print", "after_move:filepath", "--", url]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=DOWNLOAD_TIMEOUT)
     except subprocess.TimeoutExpired:
         sys.exit(f"download failed: yt-dlp took more than {DOWNLOAD_TIMEOUT} s: {url}")
     lines = p.stdout.strip().splitlines()
-    if p.returncode != 0 or not lines:
+    if p.returncode != 0 or len(lines) < 2:
         sys.exit(f"download failed: yt-dlp {url}\n{(p.stderr or p.stdout).strip()[-1000:]}")
-    return Path(lines[-1])
+    try:
+        facts = json.loads(lines[-2])
+    except ValueError:
+        sys.exit(f"download failed: yt-dlp {url} printed no facts about the video")
+    return Path(lines[-1]), save.source_of(facts, url)
 
 
 def work_folder(root, video):
@@ -113,6 +125,17 @@ def prompt(video, work, run, retry):
     return "\n".join(lines) + "\n"
 
 
+def find_example(args, video, source):
+    """The video's example, why it cannot be saved, and whether it is saved already. An error is not raised: the
+    script is still made and shown."""
+    try:
+        example = save.Example(save.required_command(args.examples_command), video, source,
+                               save.wants_step(args.examples_step))
+        return example, None, example.is_saved()
+    except save.NotSaved as error:
+        return None, error, False
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("video", help="the video file, or an http(s) URL of one")
@@ -121,14 +144,18 @@ def main():
     ap.add_argument("--fps", type=float, default=6.0, help="frames per second to keep (default 6)")
     ap.add_argument("--run-frames", type=int, default=12, help="frames per describer run (default 12)")
     ap.add_argument("--jobs", type=int, default=4, help="describers at a time (default 4)")
+    ap.add_argument("--save", action="store_true", help="also save the run as an example (save.py)")
+    save.add_options(ap)
     ap.add_argument("--timeout", type=int, default=1800, help="seconds for the runner's whole run (default 1800)")
     args = ap.parse_args()
     missing = [t for t in TOOLS if not shutil.which(t)]
     if missing:
         sys.exit(f"not found on PATH: {', '.join(missing)}")
     out_root = describe.rule_safe(args.out_root.expanduser().resolve())
+    source = None
     if args.video.startswith(("http://", "https://")):
-        video = describe.rule_safe(download(args.video, out_root).resolve())
+        video, source = download(args.video, out_root)
+        video = describe.rule_safe(video.resolve())
         print(f"downloaded: {video}")
     else:
         video = describe.rule_safe(Path(args.video).expanduser().resolve())
@@ -136,7 +163,16 @@ def main():
         sys.exit(f"no such file: {args.video}")
     if args.fps <= 0 or args.run_frames < 2 or args.jobs < 1:
         sys.exit("--fps must be above 0, --run-frames at least 2 and --jobs at least 1")
+    example, not_saved, saved_before = find_example(args, video, source) if args.save else (None, None, False)
+    if saved_before:
+        try:
+            print(example.saved_again())
+        except save.NotSaved as error:
+            sys.exit(f"not saved: {error}")
+        return
     work = work_folder(out_root, video)
+    if source:
+        (work / "source.json").write_text(json.dumps(source, indent=2) + "\n")
     run, retry, allowed = commands(video, work, args)
     cmd = ["claude", "-p", "--agent", RUNNER, "--plugin-dir", str(describe.PLUGIN_ROOT),
            "--permission-mode", "dontAsk", "--tools", "Bash,Read", "--allowedTools", *allowed, *describe.COMMON]
@@ -150,7 +186,14 @@ def main():
     total = describe.usage(work)
     models = ", ".join(data.get("modelUsage") or {}) or "no model"
     print(f"\nRunner ({models}): ${data.get('total_cost_usd') or 0:.4f}; "
-          f"total with the runner: ${total['total_cost_usd']:.4f}")
+          f"total with the runner: ${total['total_cost_usd']:.4f}", flush=True)
+    if example:
+        try:
+            print(f"\n{example.save(work)}")
+        except save.NotSaved as error:
+            not_saved = error
+    if not_saved:
+        sys.exit(f"\nnot saved: {not_saved}\nwork folder: {work}")
 
 
 if __name__ == "__main__":
