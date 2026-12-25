@@ -223,11 +223,16 @@ def title_of(summary, name):
     return one_line(first, TITLE_MAX).rstrip(".") or name
 
 
-def document(work, name, video_path, source):
-    """The example's Markdown."""
-    script = (work / "script.md").read_text().strip()
+def outputs(work):
+    """A finished run's script and summary, as describe.py wrote them; "" for a missing summary.md."""
     summary_file = work / "summary.md"
     summary = summary_file.read_text().strip() if summary_file.is_file() else ""
+    return (work / "script.md").read_text().strip(), summary
+
+
+def document(work, name, video_path, source):
+    """The example's Markdown."""
+    script, summary = outputs(work)
     fps = json.loads((work / "manifest.json").read_text()).get("fps")
     made = datetime.fromtimestamp((work / "script.md").stat().st_mtime)
     facts = [f"Link: {source['link']}"] if source else []

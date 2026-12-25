@@ -8,9 +8,10 @@ A URL is first downloaded with yt-dlp (one video, no cookies) into <out-root>/do
 new work folder, <out-root>/<video name>-<YYYYMMDD-HHMM>, and starts the runner
 (agents/motion-script-runner.md) with `claude -p` and the flags describe.py gives its runs: no CLAUDE.md files, rules,
 memory, hooks or user settings of the session that starts it. The runner runs extract_frames.py, motion.py and
-`describe.py all` in the work folder and answers the script, the summary, the cost and the unread
-frames. This script then adds the runner's own run to usage.json and prints the answer and one line with the
-runner's cost and the new total.
+`describe.py all` in the work folder and answers only whether they worked. This script then prints the script, the
+summary, the cost and the unread frames itself, from script.md, summary.md and usage.json, adds the runner's own run
+to usage.json and prints one line with the runner's cost and the new total. After a failed run it prints the runner's
+answer, its `Failed:` line and the message, in their place.
 
 --save also saves the run as an example (save.py), here and not in the runner, after the answer is printed. A video
 saved before is not run again: the command prints where it is saved and stops.
@@ -21,6 +22,7 @@ Standard library only; run with `python3 -I`.
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -41,6 +43,9 @@ TOOLS = ("ffmpeg", "ffprobe", "uv", "claude")
 DOWNLOAD_TIMEOUT = 900  # seconds for yt-dlp
 # The Bash tool's timeout, so `describe.py all` is not cut off after the default two minutes.
 LONG_BASH = {"BASH_DEFAULT_TIMEOUT_MS": "900000", "BASH_MAX_TIMEOUT_MS": "1800000"}
+MOTION_LINE = re.compile(r"\d+:\d\d\.\d-\d+:\d\d\.\d\s")  # the line form merge.md asks for
+UNREAD = "Unread:"  # starts a script.md line that names a frame no describer could read; also written in merge.md
+FAILED = "Failed:"  # starts the runner's answer after a failed command; also written in motion-script-runner.md
 
 
 def own_folder(path, what, private=False):
@@ -120,9 +125,25 @@ def prompt(video, work, run, retry):
     lines += [f"{i}. {c}" for i, c in enumerate(run, 1)]
     lines += ["", "Retry of the runs that failed, then the merge and the usage, in order:", ""]
     lines += [f"{i}. {c}" for i, c in enumerate(retry, 1)]
-    files = ", ".join(str(work / name) for name in ("script.md", "summary.md", "usage.json"))
-    lines += ["", f"Files to read when the commands have ended: {files}"]
     return "\n".join(lines) + "\n"
+
+
+def report(video, work, usage):
+    """The run's answer from its files: the first line, the whole script, the summary, the cost and the unread frames.
+    usage is describe.usage's result without the runner's own run, which has its own line."""
+    script, summary = save.outputs(work)
+    lines = script.splitlines()
+    motions = sum(1 for line in lines if MOTION_LINE.match(line))
+    models = ", ".join(f"{model} ${m.get('costUSD', 0):.4f} {' + '.join(m['steps'])}"
+                       for model, m in usage["models"].items())
+    parts = [f"{video.name}: {motions} motions, {work / 'script.md'}",
+             f"```text\n{script}\n```",
+             summary or "Summary: none",
+             f"Cost: ${usage['total_cost_usd']:.4f} ({models})"]
+    unread = [line for line in lines if line.startswith(UNREAD)]
+    if unread:
+        parts.append("\n".join(unread))
+    return "\n\n".join(parts)
 
 
 def find_example(args, video, source):
@@ -178,11 +199,19 @@ def main():
            "--permission-mode", "dontAsk", "--tools", "Bash,Read", "--allowedTools", *allowed, *describe.COMMON]
     own_folder(work, "the work folder", private=True)  # again, right before the runner reads its settings there
     data, err = describe.claude(cmd, prompt(video, work, run, retry), work, args.timeout, LONG_BASH)
+    # Before runner.json is there: the describers and the merge only. Not after a failure, whose message comes first.
+    spent = None if err else describe.usage(work)
     if data is not None:
         (work / "runner.json").write_text(json.dumps(data, indent=2) + "\n")
     if err:
         sys.exit(f"runner: {err}\nwork folder: {work}")
-    print(data["result"].strip())
+    answer = data["result"].strip()
+    if any(line.startswith(FAILED) for line in answer.splitlines()):
+        print(answer)
+    elif (work / "script.md").is_file():
+        print(report(video, work, spent))
+    else:
+        sys.exit(f"runner: it ended with no script.md and no {FAILED} line; it answered: {answer}\nwork folder: {work}")
     total = describe.usage(work)
     models = ", ".join(data.get("modelUsage") or {}) or "no model"
     print(f"\nRunner ({models}): ${data.get('total_cost_usd') or 0:.4f}; "

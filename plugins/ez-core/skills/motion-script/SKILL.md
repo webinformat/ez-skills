@@ -20,12 +20,12 @@ Arguments: `$ARGUMENTS`
 
 **Placeholders.** Where a path or value below still shows a `${…}` placeholder instead of a real value, fill it in yourself: the plugin-root placeholder (named `CLAUDE_PLUGIN_ROOT`) is this plugin's folder, two levels above the folder that holds this file; a settings placeholder (named `user_config.<name>`) is the value of `<name>` under `"ez-core"` in `~/.config/ez-skills/settings.json` (`$XDG_CONFIG_HOME/ez-skills/settings.json` when that variable is set). A missing file or key means the setting is empty.
 
-Writes the motion script of one video. The session that asks starts one command and passes on its answer: `run.py` starts the `motion-script-runner` agent through `claude -p` without this session's CLAUDE.md files, rules, memory, hooks or settings, and the runner runs the scripts, reads the script and summary they write and answers. Claude Code, Codex and Cursor run the same command.
+Writes the motion script of one video. The session that asks starts one command and passes on its answer: `run.py` starts the `motion-script-runner` agent through `claude -p` without this session's CLAUDE.md files, rules, memory, hooks or settings, the runner runs the scripts and answers whether they worked, and `run.py` prints the script and the summary from the files they write. Claude Code, Codex and Cursor run the same command.
 
 ## Settings
 
 - Scripts: `${CLAUDE_PLUGIN_ROOT}/skills/motion-script/scripts/`
-  - `run.py`: the tools check, the work folder, the runner, the runner's cost, and with `--save` the saving;
+  - `run.py`: the tools check, the work folder, the runner, the reply (§ Reply), the runner's cost, and with `--save` the saving;
   - `save.py`: saves a finished run as an example (§ Save);
   - `extract_frames.py`: frames at a set rate, each frame's time, scene cuts;
   - `motion.py`: OpenCV motion between consecutive frames, as numbers and events;
@@ -73,18 +73,18 @@ Below, `<scripts>` is the scripts folder.
 
 ## Reply
 
-The command's output, as it printed it:
+The command's output, as it printed it. `run.py` writes items 1 to 5 itself from `script.md`, `summary.md` and `usage.json` in the work folder:
 
 1. For a URL, first the line `downloaded: <path>`. Then the first line: the video, how many motions the script has, and the path of `script.md`.
-2. The script, in a `text` block: `<m:ss.s>-<m:ss.s>  <element> <motion>`, one line per motion, ordered by start time.
-3. The summary, in plain text: 3 to 5 sentences or a few short bullets on what happens in the video as a viewer would tell it, with every piece of on-screen text quoted, also text that stays on screen and never moves (the script lists only what moves, so such text is only here).
-4. The cost: the runner's `Cost:` line (the total and each model's cost: `claude-haiku-5-5` for the describers, `claude-sonnet-5-6` for the merge), then `run.py`'s `Runner` line (the runner's own cost and the total with it).
-5. Each frame the describers could not read, one line each.
+2. The script, whole as `script.md` holds it, in a `text` block: `<m:ss.s>-<m:ss.s>  <element> <motion>`, one line per motion, ordered by start time.
+3. The summary, whole as `summary.md` holds it, or `Summary: none` when that is empty or missing, in plain text: 3 to 5 sentences or a few short bullets on what happens in the video as a viewer would tell it, with every piece of on-screen text quoted, also text that stays on screen and never moves (the script lists only what moves, so such text is only here).
+4. The cost: the `Cost:` line (the total and each model's cost: `claude-haiku-5-5` for the describers, `claude-sonnet-5-6` for the merge), then, after item 5's lines, the `Runner` line (the runner's own cost and the total with it).
+5. Each frame the describers could not read, one line each: `Unread: <time> <file>`, the lines that end `script.md`.
 6. With `save`, the last line: `saved: <link>`, `already saved: …` or `not saved: <reason>`, the link as a link, with `(step <n> added)` when a step was added. An `already saved` video and `save` alone have only this line, and for a URL its `downloaded:` line.
 
 ## How it works
 
-1. `run.py` checks the tools, downloads a URL's video with `yt-dlp` (best video up to 1080 px high with its sound, `--no-playlist --no-config`, the URL after `--`), makes the work folder (with `source.json`, a URL's link, author and caption) and starts `claude -p --agent ez-core:motion-script-runner` there with three exact commands (`extract_frames.py`, `uv run -q motion.py`, `describe.py all`, items 2 to 7), the retry commands (`describe.py describe`, which describes only the runs with no answer yet, then `merge` and `usage`) and a permission for only those exact commands and for reading the work folder, which is new and only the user can open; a video or folder path with a line break, a control character or one of `*`, `?`, `[`, `]` is refused. Its runs and the ones `describe.py` starts load no CLAUDE.md files, no memory, no hooks and no user settings (so no other plugin's skills, hooks or output style). When the runner ends, it adds the runner's run (`runner.json`) to `usage.json`.
+1. `run.py` checks the tools, downloads a URL's video with `yt-dlp` (best video up to 1080 px high with its sound, `--no-playlist --no-config`, the URL after `--`), makes the work folder (with `source.json`, a URL's link, author and caption) and starts `claude -p --agent ez-core:motion-script-runner` there with three exact commands (`extract_frames.py`, `uv run -q motion.py`, `describe.py all`, items 2 to 7), the retry commands (`describe.py describe`, which describes only the runs with no answer yet, then `merge` and `usage`) and a permission for only those exact commands and for reading the work folder, which is new and only the user can open; a video or folder path with a line break, a control character or one of `*`, `?`, `[`, `]` is refused. Its runs and the ones `describe.py` starts load no CLAUDE.md files, no memory, no hooks and no user settings (so no other plugin's skills, hooks or output style). When the runner ends, it prints the reply from `script.md`, `summary.md` and `usage.json` (after a failed run, the runner's `Failed:` line and the message instead) and adds the runner's run (`runner.json`) to `usage.json`.
 2. `extract_frames.py` keeps the first source frame at or after each step of the rate, unchanged (long edge 960 px by default), and writes `manifest.json`: each frame's time, which is the time of the source frame it holds, and ffmpeg's scene cuts.
 3. `motion.py` measures each frame pair with OpenCV: the whole picture's scale, rotation and shift, its brightness, and the regions that move against it; it joins the pairs into events (`zoom_in`, `pan_left`, `fade_out`, `element_move`, `cut`) in `motion.json`. Its `pan_*` names say where the view moves; `describe.py` turns them into the way the picture moves on screen. A zoom or pan counts only when the points that follow it span at least a fifth of the frame's width and height and half of one of them and it fits clearly more points than no motion does; otherwise (a word or a bar moving on a flat background) the background is taken as still and the motion is an element's. A fade counts only when most of the picture gets darker or brighter, after the whole picture's motion is removed. A cut counts only when ffmpeg's scene detection flags the pair and the background does not track through it.
 4. `describe.py briefs` splits the frames into runs of `--run-frames` frames, each starting on the last frame of the one before and none crossing a cut, and writes one brief per run: the frames' files and times, the events that overlap the run and each pair's numbers, in viewer words.
