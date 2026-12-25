@@ -58,6 +58,12 @@ FACTS_TIMEOUT = 120  # seconds for yt-dlp to read a link's facts
 YTDLP = ("yt-dlp", "--no-playlist", "--no-config")  # one video, no settings of the user's
 FACTS = "%(.{id,extractor,uploader,channel,description})j"  # yt-dlp's output template for source_of()
 SHARE_PARAMS = {"igsh", "igshid", "fbclid", "mibextid", "si", "feature"}  # who shared the link, not which video
+# A parameter that gives access to the video rather than naming it: a password, a token, a signed link's signature, key
+# or expiry. The short words count only as a whole word of the name (auth_key, authKey), so author and design stay.
+SECRET_PARAM = re.compile(
+    r"^x-(?:amz|goog)-|token|signature|passw|secret|credential|(?:api|auth|access|private)key"
+    r"|(?<![a-z])(?:sig|key|auth|authorization|expires?|expiry|exp|policy|hmac|jwt|pass|passcode|pwd|username"
+    r"|session|sessionid|hdnea|hdnts|hdntl)(?![a-z])", re.IGNORECASE)
 TITLE_MAX = 90
 STEP_TITLE_MAX = 60
 CAPTION_MAX = 500
@@ -160,12 +166,29 @@ def read_source(url):
         raise NotSaved(f"yt-dlp {url}: {reason_of(p.stderr) or f'exit {p.returncode}'}") from None
 
 
+def is_secret(param):
+    """Whether a parameter's name says that it gives access to the video."""
+    return SECRET_PARAM.search(re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", param)) is not None
+
+
+def clean_value(value):
+    """A parameter's value, cleaned when it is a link; empty when it is a link that cannot be read."""
+    if not value.lower().startswith(("http://", "https://")):
+        return value
+    try:
+        return clean_link(value)
+    except ValueError:
+        return ""
+
+
 def clean_link(url):
-    """The link without its tracking parameters."""
+    """The link without its user name, password, access and tracking parameters, also in a link that one of its
+    parameters holds. What names the video stays."""
     parts = urlsplit(url)
-    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
-             if k not in SHARE_PARAMS and not k.startswith("utm_")]
-    return urlunsplit(parts._replace(query=urlencode(query), fragment=""))
+    query = [(k, clean_value(v))
+             for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if k not in SHARE_PARAMS and not k.startswith("utm_") and not is_secret(k)]
+    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2], query=urlencode(query), fragment=""))
 
 
 def example_name(source, video):
@@ -366,6 +389,8 @@ def main():
             source = read_source(args.link)
         else:
             source = json.loads((work / "source.json").read_text()) if (work / "source.json").is_file() else None
+            if source:  # written by a run of an earlier version, it can hold the link as it was given
+                source["link"] = clean_link(source["link"])
         print(Example(command, video, source, wants_step(args.examples_step)).save(work))
     except (NotSaved, OSError, ValueError, KeyError) as error:
         sys.exit(f"not saved: {error}")
